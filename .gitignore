@@ -1,0 +1,8 @@
+# Passwords live here. Never commit this file.
+.env
+
+# Build output
+build/
+*.o
+
+.DS_Store

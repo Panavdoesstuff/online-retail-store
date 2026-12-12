@@ -1,0 +1,62 @@
+name: online-retail-store
+
+x-app: &app
+  build: .
+  image: online-retail-store
+  init: true
+  restart: unless-stopped
+  depends_on:
+    db:
+      condition: service_healthy
+  environment: &app-env
+    DB_HOST: db
+    DB_USER: store
+    DB_NAME: store
+    DB_PASSWORD: ${DB_PASSWORD:?run ./setup.sh first}
+    TZ: ${TZ:-UTC}
+  volumes:
+    - run:/run/store        # Unix socket shared by the website and orderd
+    - logs:/var/log/store   # activity log shared by the website and orderd
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    command: ["--default-time-zone=${DB_TIME_ZONE:-+00:00}", "--character-set-server=utf8mb4"]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?run ./setup.sh first}
+      MYSQL_DATABASE: store
+      MYSQL_USER: store
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - dbdata:/var/lib/mysql
+      - ./db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # 127.0.0.1 forces TCP, which is only up once first-time setup has finished
+      test: ["CMD-SHELL", "mysql -h127.0.0.1 -ustore -p$$MYSQL_PASSWORD store -e 'SELECT 1 FROM products LIMIT 1'"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+
+  web:
+    <<: *app
+    command: ["web"]
+    environment:
+      <<: *app-env
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+    ports:
+      - "127.0.0.1:${PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost/"]
+      interval: 3s
+      retries: 20
+
+  orderd:
+    <<: *app
+    command: ["orderd"]
+
+volumes:
+  dbdata:
+  run:
+  logs:
