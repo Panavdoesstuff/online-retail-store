@@ -10,6 +10,7 @@ An online store written in C for Linux, using Apache and MySQL.
 - [Installation guide](docs/installation.md)
 - [User manual](docs/user-manual.md)
 - [Design document](docs/design.md)
+- [Presentation slides](docs/slides.pdf)
 
 ## Install and run
 
